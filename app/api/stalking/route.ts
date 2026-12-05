@@ -1,153 +1,113 @@
 import { NextRequest, NextResponse } from "next/server";
-import { spawn, ChildProcess } from "child_process";
-import path from "path";
+import { TelegramClient } from "telegram";
+import { StringSession } from "telegram/sessions";
+import { Api } from "telegram/tl";
 
-interface TrackerState {
-  process: ChildProcess | null;
-  status: "online" | "offline" | "hidden";
-  lastSeen: string;
-  duration?: string;
-  error?: string;
-}
-
-// Храним активные процессы в памяти сервера (переживает hot-reload в dev-режиме)
-const globalForTrackers = global as unknown as {
-  trackers?: Map<string, TrackerState>;
-};
-const trackers = globalForTrackers.trackers ?? new Map<string, TrackerState>();
-if (process.env.NODE_ENV !== "production") {
-  globalForTrackers.trackers = trackers;
+function formatAmsterdamTime(unixSeconds?: number): string {
+  const date = unixSeconds ? new Date(unixSeconds * 1000) : new Date();
+  return new Intl.DateTimeFormat("ru-RU", {
+    timeZone: "Europe/Amsterdam",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(date);
 }
 
 export async function POST(req: NextRequest) {
+  let client: TelegramClient | null = null;
+
   try {
     const body = await req.json();
-    const { action, target, apiId, apiHash } = body;
+    const target = String(body?.target ?? "").trim();
 
-    if (!target || typeof target !== "string") {
+    const apiId = Number(process.env.TG_API_ID);
+    const apiHash = String(process.env.TG_API_HASH || "").trim();
+    const sessionStr = String(process.env.TG_SESSION || "").trim();
+
+    if (!target) {
       return NextResponse.json(
-        { error: true, detail: "Не указан @username или ID цели." },
+        { error: true, detail: "Укажите @username или ID цели." },
         { status: 400 }
       );
     }
 
-    const cleanTarget = target.trim();
-
-    // Остановка отслеживания
-    if (action === "stop") {
-      const existing = trackers.get(cleanTarget);
-      if (existing?.process) {
-        existing.process.kill("SIGTERM");
-      }
-      trackers.delete(cleanTarget);
-      return NextResponse.json({ ok: true, status: "stopped" });
+    if (!apiId || !apiHash || !sessionStr) {
+      return NextResponse.json(
+        {
+          error: true,
+          detail:
+            "На сервере не настроены секреты TG_API_ID, TG_API_HASH или TG_SESSION.",
+        },
+        { status: 500 }
+      );
     }
 
-    // Запуск отслеживания
-    if (action === "start") {
-      // Если уже запущен для этой цели — перезапускаем
-      const existing = trackers.get(cleanTarget);
-      if (existing?.process) {
-        existing.process.kill("SIGTERM");
-      }
+    const stringSession = new StringSession(sessionStr);
+    client = new TelegramClient(stringSession, apiId, apiHash, {
+      connectionRetries: 2,
+    });
 
-      // Путь к вашему Python-скрипту в корне проекта (папка scripts/tg_stalker.py)
-      const scriptPath = path.join(process.cwd(), "scripts", "tg_stalker.py");
-      const pythonBin = process.platform === "win32" ? "python" : "python3";
+    await client.connect();
 
-      const env = {
-        ...process.env,
-        TG_TARGET: cleanTarget,
-        ...(apiId ? { TG_API_ID: String(apiId) } : {}),
-        ...(apiHash ? { TG_API_HASH: String(apiHash) } : {}),
-      };
+    const entity = await client.getEntity(target);
 
-      const child = spawn(pythonBin, ["-u", scriptPath], { env });
-
-      const state: TrackerState = {
-        process: child,
-        status: "offline",
-        lastSeen: new Date().toLocaleString("ru-RU"),
-      };
-      trackers.set(cleanTarget, state);
-
-      // Читаем JSON-строки, которые Python-скрипт печатает через print(..., flush=True)
-      child.stdout.on("data", (chunk: Buffer) => {
-        const lines = chunk.toString().split("\n").filter(Boolean);
-        for (const line of lines) {
-          try {
-            const parsed = JSON.parse(line);
-            if (parsed.status) state.status = parsed.status;
-            if (parsed.lastSeen) state.lastSeen = parsed.lastSeen;
-            if (parsed.duration) state.duration = parsed.duration;
-            if (parsed.error) state.error = parsed.error;
-          } catch {
-            // Игнорируем не-JSON логи
-          }
-        }
-      });
-
-      child.stderr.on("data", (chunk: Buffer) => {
-        const errText = chunk.toString().trim();
-        if (errText) {
-          state.error = errText;
-        }
-      });
-
-      child.on("close", () => {
-        const current = trackers.get(cleanTarget);
-        if (current && current.process === child) {
-          current.process = null;
-        }
-      });
-
-      return NextResponse.json({
-        ok: true,
-        status: state.status,
-        lastSeen: state.lastSeen,
-      });
+    if (!(entity instanceof Api.User)) {
+      return NextResponse.json(
+        { error: true, detail: "Указанный объект не является пользователем." },
+        { status: 400 }
+      );
     }
 
-    return NextResponse.json(
-      { error: true, detail: "Неизвестное действие." },
-      { status: 400 }
-    );
+    const userStatus = entity.status;
+    let status: "online" | "offline" | "hidden" = "hidden";
+    let lastSeen = formatAmsterdamTime();
+
+    if (userStatus instanceof Api.UserStatusOnline) {
+      status = "online";
+      lastSeen = "в сети прямо сейчас";
+    } else if (userStatus instanceof Api.UserStatusOffline) {
+      status = "offline";
+      lastSeen = formatAmsterdamTime(userStatus.wasOnline);
+    } else {
+      status = "hidden";
+      if (userStatus instanceof Api.UserStatusRecently) {
+        lastSeen = "был(а) недавно";
+      } else if (userStatus instanceof Api.UserStatusLastWeek) {
+        lastSeen = "был(а) на этой неделе";
+      } else if (userStatus instanceof Api.UserStatusLastMonth) {
+        lastSeen = "был(а) в этом месяце";
+      } else {
+        lastSeen = "скрыто настройками";
+      }
+    }
+
+    const fullName =
+      [entity.firstName, entity.lastName].filter(Boolean).join(" ") || target;
+
+    return NextResponse.json({
+      ok: true,
+      fullName,
+      status,
+      lastSeen,
+      checkedAt: formatAmsterdamTime(),
+    });
   } catch (err) {
     return NextResponse.json(
-      { error: true, detail: err instanceof Error ? err.message : "Ошибка сервера." },
+      {
+        error: true,
+        detail:
+          err instanceof Error
+            ? err.message
+            : "Ошибка подключения к Telegram API.",
+      },
       { status: 500 }
     );
+  } finally {
+    if (client) {
+      await client.disconnect().catch(() => {});
+    }
   }
-}
-
-export async function GET(req: NextRequest) {
-  const target = req.nextUrl.searchParams.get("target")?.trim();
-
-  if (!target) {
-    return NextResponse.json(
-      { error: true, detail: "Не указан параметр target." },
-      { status: 400 }
-    );
-  }
-
-  const state = trackers.get(target);
-  if (!state) {
-    return NextResponse.json(
-      { error: true, detail: "Трекер для этой цели не активен." },
-      { status: 404 }
-    );
-  }
-
-  if (state.error && !state.process) {
-    return NextResponse.json(
-      { error: true, detail: state.error },
-      { status: 500 }
-    );
-  }
-
-  return NextResponse.json({
-    status: state.status,
-    lastSeen: state.lastSeen,
-    duration: state.duration,
-  });
 }
