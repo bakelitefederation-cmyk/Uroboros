@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { TelegramClient } from "telegram";
-import { StringSession } from "telegram/sessions";
-import { Api } from "telegram/tl";
+import { TelegramClient, Api, sessions } from "telegram";
+
+const { StringSession } = sessions;
 
 function formatAmsterdamTime(unixSeconds?: number): string {
   const date = unixSeconds ? new Date(unixSeconds * 1000) : new Date();
@@ -21,15 +21,17 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const target = String(body?.target ?? "").trim();
+    const rawTarget = String(body?.target ?? "").trim();
 
-    const apiId = Number(process.env.TG_API_ID);
+    const apiId = Number(String(process.env.TG_API_ID || "").trim());
     const apiHash = String(process.env.TG_API_HASH || "").trim();
-    const sessionStr = String(process.env.TG_SESSION || "").trim();
+    const sessionStr = String(process.env.TG_SESSION || "")
+      .replace(/[\s"'`]/g, "")
+      .trim();
 
-    if (!target) {
+    if (!rawTarget) {
       return NextResponse.json(
-        { error: true, detail: "Укажите @username или ID цели." },
+        { error: true, detail: "Укажите @username цели." },
         { status: 400 }
       );
     }
@@ -52,7 +54,8 @@ export async function POST(req: NextRequest) {
 
     await client.connect();
 
-    const entity = await client.getEntity(target);
+    const lookupTarget = /^\d+$/.test(rawTarget) ? Number(rawTarget) : rawTarget;
+    const entity = await client.getEntity(lookupTarget);
 
     if (!(entity instanceof Api.User)) {
       return NextResponse.json(
@@ -85,7 +88,7 @@ export async function POST(req: NextRequest) {
     }
 
     const fullName =
-      [entity.firstName, entity.lastName].filter(Boolean).join(" ") || target;
+      [entity.firstName, entity.lastName].filter(Boolean).join(" ") || rawTarget;
 
     return NextResponse.json({
       ok: true,
