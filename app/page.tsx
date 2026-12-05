@@ -42,6 +42,7 @@ const GROUPS: Group[] = [
     items: [
       { title: "Поиск по нику", desc: "На каких из 400 сайтов занят никнейм", href: "/username", icon: I.user },
       { title: "Поиск по почте", desc: "Домен, одноразовая почта, Gravatar", href: "/email", icon: I.mail },
+      { title: "Мониторинг Telegram", desc: "Отслеживание статуса онлайн, времени последнего захода и длительности сессий пользователя.", href: "/stalking", icon: I.globe },
       { title: "Проверка номера", desc: "Формат, страна и оператор", href: "/phone", icon: I.phone },
       { title: "Утечка пароля", desc: "Есть ли пароль в базах утечек", href: "/password", icon: I.key },
     ],
