@@ -56,7 +56,7 @@ export default function StalkingPage() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const pollRef = useRef<NodeJS.Timeout | null>(null);
+  const pollRef = useRef<NodeJS.Timeout null |>(null);
   const onlineStartRef = useRef<number | null>(null);
 
   async function fetchStatusOnce(targetValue: string): Promise<boolean> {
@@ -194,11 +194,7 @@ export default function StalkingPage() {
   }, []);
 
   return (
-    <ModuleShell
-      title="Мониторинг Telegram"
-      subtitle="Отслеживание статуса онлайн, времени последнего захода и длительности сессий (время: Нидерланды)."
-      width="md"
-    >
+    <ModuleShell subtitle="Отслеживание статуса онлайн, времени последнего захода и длительности сессий (время: Нидерланды)." title="Мониторинг Telegram" width="md">
       <div className="flex flex-col sm:flex-row gap-2">
         <input
           type="text"
@@ -315,14 +311,3 @@ export default function StalkingPage() {
     </ModuleShell>
   );
 }
-```[cite: 1, 2]
-
-### Что получится в буфере обмена
-
-```text
-Часовой пояс: Europe/Amsterdam (CET, GMT+1)
-Объект: Имя (@username)
-
-[06.12.2026, 20:53:00] Онлайн
-[06.12.2026, 20:51:10] Офлайн • сессия: 1 мин 50 сек
-```[cite: 1, 2]
