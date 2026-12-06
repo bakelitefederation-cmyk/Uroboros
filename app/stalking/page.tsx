@@ -16,6 +16,28 @@ const STATUS_LABELS: Record<ActivityLog["status"], string> = {
   hidden: "Скрыт настройками приватности",
 };
 
+const ACTIVITY_TIME_ZONE = "Europe/Amsterdam";
+
+function getAmsterdamTimezoneLabel(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: ACTIVITY_TIME_ZONE,
+    timeZoneName: "shortOffset",
+  }).formatToParts(date);
+
+  const shortParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: ACTIVITY_TIME_ZONE,
+    timeZoneName: "short",
+  }).formatToParts(date);
+
+  const offset = parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+  const abbr = shortParts.find((p) => p.type === "timeZoneName")?.value ?? "";
+
+  if (abbr && offset) {
+    return `${ACTIVITY_TIME_ZONE} (${abbr}, ${offset})`;
+  }
+  return offset ? `${ACTIVITY_TIME_ZONE} (${offset})` : ACTIVITY_TIME_ZONE;
+}
+
 function formatDuration(ms: number): string {
   const totalSec = Math.max(1, Math.floor(ms / 1000));
   const min = Math.floor(totalSec / 60);
@@ -32,6 +54,7 @@ export default function StalkingPage() {
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const pollRef = useRef<NodeJS.Timeout | null>(null);
   const onlineStartRef = useRef<number | null>(null);
@@ -122,6 +145,48 @@ export default function StalkingPage() {
     setIsTracking(false);
   }
 
+  function buildActivityText(): string {
+    const tzLabel = getAmsterdamTimezoneLabel();
+    const objectLabel = fullName ? `${fullName} (${target.trim()})` : target.trim();
+
+    const lines = [
+      `Часовой пояс: ${tzLabel}`,
+      ...(objectLabel ? [`Объект: ${objectLabel}`] : []),
+      "",
+      ...logs.map((log) => {
+        const base = `[${log.timestamp}] ${STATUS_LABELS[log.status]}`;
+        return log.duration ? `${base} • сессия: ${log.duration}` : base;
+      }),
+    ];
+
+    return lines.join("\n").trim();
+  }
+
+  async function handleCopyLogs() {
+    if (logs.length === 0) return;
+    const text = buildActivityText();
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+      }
+
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Не удалось скопировать историю активности в буфер обмена.");
+    }
+  }
+
   useEffect(() => {
     return () => {
       if (pollRef.current) clearInterval(pollRef.current);
@@ -208,17 +273,26 @@ export default function StalkingPage() {
 
           {logs.length > 0 && (
             <div className="mt-4 pt-3 border-t border-white/10">
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between gap-2 mb-2">
                 <span className="text-xs text-gray-400">
                   История активности ({logs.length})
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setLogs([])}
-                  className="text-xs text-[#D4B16A] hover:underline"
-                >
-                  Очистить
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleCopyLogs}
+                    className="text-xs text-[#D4B16A] hover:underline"
+                  >
+                    {copied ? "Скопировано" : "Копировать"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLogs([])}
+                    className="text-xs text-[#D4B16A] hover:underline"
+                  >
+                    Очистить
+                  </button>
+                </div>
               </div>
               <ul className="space-y-2 text-sm max-h-60 overflow-y-auto pr-1">
                 {logs.map((log) => (
@@ -241,3 +315,14 @@ export default function StalkingPage() {
     </ModuleShell>
   );
 }
+```[cite: 1, 2]
+
+### Что получится в буфере обмена
+
+```text
+Часовой пояс: Europe/Amsterdam (CET, GMT+1)
+Объект: Имя (@username)
+
+[06.12.2026, 20:53:00] Онлайн
+[06.12.2026, 20:51:10] Офлайн • сессия: 1 мин 50 сек
+```[cite: 1, 2]
