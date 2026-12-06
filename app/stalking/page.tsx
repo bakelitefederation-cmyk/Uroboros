@@ -56,7 +56,7 @@ export default function StalkingPage() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const pollRef = useRef<NodeJS.Timeout null |>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const onlineStartRef = useRef<number | null>(null);
 
   async function fetchStatusOnce(targetValue: string): Promise<boolean> {
@@ -194,7 +194,11 @@ export default function StalkingPage() {
   }, []);
 
   return (
-    <ModuleShell subtitle="Отслеживание статуса онлайн, времени последнего захода и длительности сессий (время: Нидерланды)." title="Мониторинг Telegram" width="md">
+    <ModuleShell
+      title="Мониторинг Telegram"
+      subtitle="Отслеживание статуса онлайн, времени последнего захода и длительности сессий (время: Нидерланды)."
+      width="md"
+    >
       <div className="flex flex-col sm:flex-row gap-2">
         <input
           type="text"
