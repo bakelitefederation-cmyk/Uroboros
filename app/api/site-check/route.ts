@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeDomain } from "../../lib/domain";
 import { isPublicHost } from "../../lib/ssrf";
+import { detectTech, extractIds, gradeSecurity } from "../../lib/tech";
 
 const SECURITY = [
   "strict-transport-security",
@@ -21,6 +22,7 @@ export async function POST(request: NextRequest) {
   let url = `https://${domain}/`;
   const chain: { url: string; status: number }[] = [];
   let headers: Headers | null = null;
+  let finalRes: Response | null = null;
 
   try {
     for (let hop = 0; hop < 6; hop++) {
@@ -34,16 +36,17 @@ export async function POST(request: NextRequest) {
         headers: { "User-Agent": "Uroboros-OSINT/1.0" },
         cache: "no-store",
       });
-      res.body?.cancel().catch(() => {});
       chain.push({ url, status: res.status });
       headers = res.headers;
       const loc = res.headers.get("location");
       if (res.status >= 300 && res.status < 400 && loc) {
         const next = new URL(loc, url);
         if (next.protocol !== "http:" && next.protocol !== "https:") break;
+        res.body?.cancel().catch(() => {});
         url = next.toString();
         continue;
       }
+      finalRes = res;
       break;
     }
   } catch (e) {
@@ -52,11 +55,29 @@ export async function POST(request: NextRequest) {
   }
 
   const h = headers!;
+  let html = "";
+  if (finalRes && /text\/html/i.test(h.get("content-type") ?? "")) {
+    try {
+      const reader = finalRes.body!.getReader();
+      const dec = new TextDecoder();
+      while (html.length < 200_000) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        html += dec.decode(value, { stream: true });
+      }
+      reader.cancel().catch(() => {});
+    } catch {}
+  } else finalRes?.body?.cancel().catch(() => {});
+
+  const security = Object.fromEntries(SECURITY.map((k) => [k, !!h.get(k)])) as Record<string, boolean>;
   return NextResponse.json({
     domain,
     finalUrl: chain[chain.length - 1].url,
     chain,
     info: Object.fromEntries(INFO.filter((k) => h.get(k)).map((k) => [k, h.get(k)])),
-    security: Object.fromEntries(SECURITY.map((k) => [k, !!h.get(k)])),
+    security,
+    ...gradeSecurity(security),
+    tech: detectTech(h, html),
+    ids: extractIds(html),
   });
 }

@@ -88,6 +88,8 @@ export function extractGraph(tool: string, data: any, domain: string): { nodes: 
       const host = new URL(data.finalUrl).hostname;
       if (host !== domain) add("domain", host, "редирект", "site-check");
     } catch {}
+    for (const t of data.tech ?? []) if (t.category === "CMS" || t.category === "Конструктор" || t.category === "Хостинг") add("note", `${t.category}: ${t.name}`, "технология", "site-check");
+    for (const i of data.ids ?? []) add("note", `${i.kind}: ${i.value}`, "счётчик", "site-check");
   }
   return { nodes, edges };
 }
