@@ -10,6 +10,7 @@ type Message = {
 
 const TOOL_LABELS: Record<string, string> = {
   ip_lookup: "IP-анализ",
+  ip_reputation: "Репутация IP",
   wayback_check: "Wayback Machine",
   link_scan: "Проверка ссылки",
   aircraft_lookup: "Самолёты",

@@ -32,6 +32,8 @@ const I = {
   cert: "M4 4h16v12H4zM8 20l4-3 4 3V16M8 9h8M8 12h5",
   graph: "M5 5h.01M19 8h.01M12 19h.01M5 5l7 14M19 8l-7 11M5 5l14 3",
   keypad: "M6 4h.01M12 4h.01M18 4h.01M6 10h.01M12 10h.01M18 10h.01M6 16h.01M12 16h.01M18 16h.01M12 21h.01",
+  alert: "M12 3l9 16H3zM12 10v4M12 17v.01",
+  layers: "M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5",
   spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
 };
 
@@ -52,6 +54,7 @@ const GROUPS: Group[] = [
     hint: "Откуда пришёл адрес и что за ним скрыто",
     items: [
       { title: "IP-анализ", desc: "Геолокация, провайдер, VPN и Proxy", href: "/ip", icon: I.globe },
+      { title: "Репутация IP", desc: "Списки спамеров, Tor и жалоб на адрес", href: "/ip-reputation", icon: I.alert },
       { title: "Проверка ссылки", desc: "Сканирование URL в 70+ антивирусах", href: "/virustotal", icon: I.shield },
       { title: "Wayback Machine", desc: "Архивные копии страницы и правки", href: "/wayback", icon: I.clock },
       { title: "Google Dork генератор", desc: "Готовые запросы по сайту и словам", href: "/dork", icon: I.search },
@@ -64,6 +67,7 @@ const GROUPS: Group[] = [
       { title: "Регистрация домена", desc: "Дата создания, регистратор, серверы имён", href: "/rdap", icon: I.clock },
       { title: "DNS-записи", desc: "Адреса, почта, TXT и серверы имён", href: "/dns", icon: I.dns },
       { title: "Поддомены", desc: "Из журналов сертификатов, без перебора", href: "/subdomains", icon: I.tree },
+      { title: "Сертификаты (CT)", desc: "История SSL-сертификатов и старые имена сайта", href: "/certs", icon: I.cert },
       { title: "Проверка сайта", desc: "Редиректы, заголовки, защита", href: "/site-check", icon: I.cert },
     ],
   },
@@ -72,6 +76,7 @@ const GROUPS: Group[] = [
     hint: "Что файл рассказывает сам о себе",
     items: [
       { title: "EXIF фото", desc: "Камера, дата съёмки, GPS", href: "/exif", icon: I.camera },
+      { title: "Проверка фото на правки (ELA)", desc: "Участки с другой историей JPEG-сжатия", href: "/ela", icon: I.layers },
       { title: "Обратный поиск фото", desc: "Google, Yandex, TinEye, Bing", href: "/reverse-image", icon: I.image },
       { title: "Поиск по лицу", desc: "Поиск через SERPAPI", href: "/face-search", icon: I.user },
       { title: "QR-анализатор", desc: "Ссылка внутри кода без перехода", href: "/qr", icon: I.qr },

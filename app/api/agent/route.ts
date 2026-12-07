@@ -75,6 +75,19 @@ const TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'ip_reputation',
+      description:
+        'Репутация IP-адреса: есть ли он в списках спамеров и атакующих (DNSBL, StopForumSpam, VirusTotal, AbuseIPDB) и является ли выходным узлом Tor. Статус «не ответил» не означает «чисто». Один адрес могут делить многие люди, поэтому это не вывод о конкретном человеке.',
+      parameters: {
+        type: 'object',
+        properties: { ip: { type: 'string', description: 'Публичный IPv4 или IPv6 адрес' } },
+        required: ['ip'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'wayback_check',
       description:
         'Проверяет Wayback Machine (archive.org): есть ли архивные снимки страницы, когда они сделаны, как давно страница в архиве. Используй, когда нужно узнать, существовала ли страница раньше или менялась.',
@@ -449,6 +462,11 @@ async function runTool(name: string, args: Record<string, any>, origin: string):
       const ip = String(args.ip ?? '').trim();
       if (!IP_RE.test(ip)) return { error: 'invalid_ip' };
       return callInternal(origin, '/api/ip', { ip });
+    }
+    case 'ip_reputation': {
+      const ip = String(args.ip ?? '').trim();
+      if (!IP_RE.test(ip)) return { error: 'invalid_ip' };
+      return callInternal(origin, '/api/ip-reputation', { ip });
     }
     case 'wayback_check': {
       const url = String(args.url ?? '').trim();
