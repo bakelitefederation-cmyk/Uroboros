@@ -25,6 +25,10 @@ const TOOL_LABELS: Record<string, string> = {
   document_metadata: "Метаданные документа",
   reverse_image_links: "Обратный поиск фото",
   site_check: "Проверка сайта",
+  certificates: "Сертификаты (CT)",
+  site_files: "Файлы сайта",
+  compare_domains: "Сравнение доменов",
+  phishing_check: "Фишинг-базы",
 };
 
 export default function AgentChat() {
@@ -98,15 +102,18 @@ export default function AgentChat() {
   }
 
   return (
-    <ModuleShell title={"ИИ-ассистент"} subtitle={"Использует модули Uroboros: домены, DNS, IP, Wayback, проверка ссылок, фото и документы по ссылке, самолёты, карты, dorks"} width="2xl">
+    <ModuleShell title={"ИИ-ассистент"} subtitle={"Опишите случай: ассистент составит план проверок, соберёт данные и перепроверит выводы. Использует модули Uroboros: домены, DNS, IP, Wayback, сертификаты, проверка ссылок, фото и документы по ссылке, самолёты, карты, dorks"} width="2xl">
 
         <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
           {messages.length === 0 && (
             <div className="rounded-lg px-4 py-3 bg-black/30 border border-white/10 text-sm text-gray-300 space-y-2">
-              <p>Примеры запросов:</p>
+              <p>Опишите случай целиком или задайте вопрос. Примеры:</p>
               <p className="text-xs text-gray-400">• Проверь IP 8.8.8.8 и скажи, кому он принадлежит</p>
               <p className="text-xs text-gray-400">• Есть ли у example.com архивные снимки и когда первый?</p>
               <p className="text-xs text-gray-400">• Безопасна ли ссылка https://example.com?</p>
+              <p className="text-xs text-gray-400">• Покажи историю сертификатов example.com и старые поддомены</p>
+              <p className="text-xs text-gray-400">• Есть ли общая инфраструктура у example.com и example.org?</p>
+              <p className="text-xs text-gray-400">• Что в robots.txt и security.txt у example.com?</p>
               <p className="text-xs text-gray-400">• Расследуй домен example.com: когда создан, куда указывает, какие поддомены</p>
             </div>
           )}
@@ -142,7 +149,7 @@ export default function AgentChat() {
           {loading && (
             <div className="flex justify-start">
               <div className="rounded-lg px-4 py-3 text-sm bg-black/40 border border-white/10 text-gray-400">
-                Думаю и вызываю модули...
+                Планирую проверки, собираю данные и проверяю выводы...
               </div>
             </div>
           )}
