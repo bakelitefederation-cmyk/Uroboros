@@ -9,6 +9,7 @@ const TOOLS = [
   { id: "rdap", href: "/rdap", label: "Регистрация домена" },
   { id: "dns", href: "/dns", label: "DNS-записи" },
   { id: "subdomains", href: "/subdomains", label: "Поддомены" },
+  { id: "certs", href: "/certs", label: "Сертификаты (CT)" },
   { id: "site-check", href: "/site-check", label: "Проверка сайта" },
 ];
 

@@ -83,6 +83,8 @@ export function extractGraph(tool: string, data: any, domain: string): { nodes: 
     for (const ns of data.records?.NS ?? []) add("domain", String(ns).replace(/\.$/, ""), "NS", "dns");
   } else if (tool === "subdomains") {
     for (const s of (data.subdomains ?? []).slice(0, 80)) add("domain", s, "поддомен", "subdomains");
+  } else if (tool === "certs") {
+    for (const n of [...(data.oldNames ?? []), ...(data.internalNames ?? [])].slice(0, 80)) add("domain", n.name, "поддомен (CT)", "certs");
   } else if (tool === "site-check") {
     try {
       const host = new URL(data.finalUrl).hostname;

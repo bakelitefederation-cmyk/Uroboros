@@ -1,6 +1,7 @@
 // app/api/subdomains/route.ts — поддомены из журналов сертификатов (Certificate Transparency, crt.sh)
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeDomain } from "../../lib/domain";
+import { fetchCrt, parseCerts } from "../../lib/crt";
 
 export async function POST(request: NextRequest) {
   const { domain: raw } = (await request.json().catch(() => ({}))) as { domain?: string };
@@ -8,23 +9,15 @@ export async function POST(request: NextRequest) {
   if (!domain) return NextResponse.json({ error: "invalid_domain", detail: "Введите домен, например example.com" }, { status: 400 });
 
   try {
-    const res = await fetch(`https://crt.sh/?q=${encodeURIComponent("%." + domain)}&output=json`, {
-      signal: AbortSignal.timeout(9000),
-      headers: { "User-Agent": "Uroboros-OSINT/1.0" },
-      cache: "no-store",
+    const { names } = parseCerts(await fetchCrt(domain), domain);
+    const all = names.map((n) => n.name);
+    return NextResponse.json({
+      domain,
+      count: all.length,
+      subdomains: all.slice(0, 300),
+      details: names.slice(0, 300).map(({ name, firstSeen, lastSeen, expired }) => ({ name, firstSeen, lastSeen, expired })),
+      truncated: all.length > 300,
     });
-    if (!res.ok) throw new Error("crt " + res.status);
-    const rows = (await res.json()) as { name_value: string }[];
-
-    const set = new Set<string>();
-    for (const r of rows) {
-      for (const n of String(r.name_value).split("\n")) {
-        const name = n.trim().toLowerCase().replace(/^\*\./, "");
-        if (name === domain || name.endsWith("." + domain)) set.add(name);
-      }
-    }
-    const all = Array.from(set).sort();
-    return NextResponse.json({ domain, count: all.length, subdomains: all.slice(0, 300), truncated: all.length > 300 });
   } catch (e) {
     console.error("crt.sh failed:", e);
     return NextResponse.json(
