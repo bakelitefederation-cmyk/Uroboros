@@ -78,7 +78,7 @@ const TOOLS = [
     function: {
       name: 'link_scan',
       description:
-        'Сканирует ссылку через VirusTotal (70+ антивирусных движков) и возвращает число вредоносных, подозрительных и безопасных вердиктов. Используй для проверки подозрительных или фишинговых ссылок.',
+        'Проверяет ссылку: раскрывает короткие ссылки (bit.ly и т.п.) и показывает цепочку переходов, сверяет с базами фишинга PhishTank и URLhaus и сканирует конечный адрес через VirusTotal (70+ антивирусных движков). Используй для проверки подозрительных, коротких или фишинговых ссылок.',
       parameters: {
         type: 'object',
         properties: { url: { type: 'string', description: 'Полный URL, начиная с http:// или https://' } },
@@ -289,13 +289,13 @@ function buildDorks(site: string, keywords: string) {
   ];
   return items.map((i) => {
     const query = i.query.replace(/\s+/g, ' ').trim();
-    return { label: i.label, query, url: `https://www.google.com/search?q=${encodeURIComponent(query)}` };
+    return { label: i.label, query, url: `https://google.com{encodeURIComponent(query)}` };
   });
 }
 
 async function txtRecords(name: string): Promise<string[]> {
   try {
-    const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`, {
+    const res = await fetch(`https://cloudflare-dns.com{encodeURIComponent(name)}&type=TXT`, {
       headers: { Accept: 'application/dns-json' },
       signal: AbortSignal.timeout(5000),
       cache: 'no-store',
@@ -323,7 +323,6 @@ async function emailSecurity(domain: string) {
     dmarcPolicy: policy, // none = только наблюдение, quarantine = в спам, reject = отклонять
   };
 }
-
 // Скачивание файла по ссылке с защитой от обращения во внутренние сети
 async function downloadFile(rawUrl: string, maxBytes: number): Promise<{ blob: Blob; name: string; type: string } | { error: string }> {
   let url = rawUrl;
@@ -403,7 +402,11 @@ async function runTool(name: string, args: Record<string, any>, origin: string):
     case 'link_scan': {
       const url = String(args.url ?? '').trim();
       if (!URL_RE.test(url)) return { error: 'invalid_url' };
-      return callInternal(origin, '/api/virustotal', { url });
+      const linkCheck = (await callInternal(origin, '/api/link-check', { url })) as { expansion?: { finalUrl?: string } } | null;
+      // VirusTotal сканирует конечный адрес: у короткой ссылки собственный вердикт мало что значит
+      const finalUrl = linkCheck?.expansion?.finalUrl ?? url;
+      const virustotal = await callInternal(origin, '/api/virustotal', { url: finalUrl });
+      return { linkCheck, virustotal };
     }
     case 'aircraft_lookup': {
       const callsign = String(args.callsign ?? '').trim();
@@ -417,10 +420,10 @@ async function runTool(name: string, args: Record<string, any>, origin: string):
         return { error: 'invalid_coordinates' };
       }
       return {
-        googleMaps: `https://www.google.com/maps?q=${lat},${lng}`,
-        googleEarth: `https://earth.google.com/web/search/${lat},${lng}`,
-        yandexMaps: `https://yandex.com/maps/?ll=${lng},${lat}&z=17&pt=${lng},${lat}`,
-        wikimapia: `https://wikimapia.org/#lang=en&lat=${lat}&lon=${lng}&z=17`,
+        googleMaps: `https://google.com{lat},${lng}`,
+        googleEarth: `https://google.com{lat},${lng}`,
+        yandexMaps: `https://yandex.com{lng},${lat}&z=17&pt=${lng},${lat}`,
+        wikimapia: `https://wikimapia.org{lat}&lon=${lng}&z=17`,
       };
     }
     case 'dork_builder': {
@@ -450,10 +453,10 @@ async function runTool(name: string, args: Record<string, any>, origin: string):
       if (!URL_RE.test(url)) return { error: 'invalid_url' };
       const u = encodeURIComponent(url);
       return {
-        googleLens: `https://lens.google.com/uploadbyurl?url=${u}`,
-        yandex: `https://yandex.com/images/search?rpt=imageview&url=${u}`,
-        tineye: `https://tineye.com/search?url=${u}`,
-        bing: `https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:${u}`,
+        googleLens: `https://google.com{u}`,
+        yandex: `https://yandex.com{u}`,
+        tineye: `https://tineye.com{u}`,
+        bing: `https://bing.com{u}`,
       };
     }
     case 'domain_overview': {
@@ -494,7 +497,6 @@ async function runTool(name: string, args: Record<string, any>, origin: string):
       return { error: 'unknown_tool' };
   }
 }
-
 function parseArgs(raw: string): Record<string, any> {
   try {
     const value = JSON.parse(raw || '{}');
@@ -512,7 +514,7 @@ function sleep(ms: number) {
 
 // повторяем при временных сбоях провайдера (500/502/503/504); на 429 не повторяем, это лимит
 async function callModel(messages: ChatMessage[], allowTools: boolean) {
-  const retryable = [500, 502, 503, 504];
+  const retryable =;
   for (let attempt = 0; ; attempt++) {
     try {
       return await callModelOnce(messages, allowTools);
