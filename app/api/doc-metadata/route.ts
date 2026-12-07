@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import JSZip from 'jszip';
 import { XMLParser } from 'fast-xml-parser';
 import { PDFParse } from 'pdf-parse';
+import { assessDocument, type Authenticity } from '../../lib/authenticity';
 
 interface DocMetadata {
   fileInfo: {
@@ -12,6 +13,7 @@ interface DocMetadata {
   };
   core: Record<string, any>;
   app: Record<string, any>;
+  authenticity?: Authenticity;
 }
 
 async function extractPdfMetadata(buffer: Buffer): Promise<Record<string, any>> {
@@ -115,6 +117,7 @@ export async function POST(request: NextRequest) {
       };
     }
 
+    result.authenticity = assessDocument({ type: result.fileInfo.type, core: result.core, app: result.app });
     return NextResponse.json(result);
   } catch (err) {
     console.error('doc-metadata parse error:', err);

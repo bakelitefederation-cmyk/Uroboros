@@ -1,6 +1,7 @@
 // app/api/exif/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import exifr from 'exifr';
+import { assessPhoto, type Authenticity } from '../../lib/authenticity';
 
 interface ExifReport {
   fileInfo: {
@@ -24,6 +25,7 @@ interface ExifReport {
   iptc: Record<string, any>;
   xmp: Record<string, any>;
   raw: Record<string, any>;
+  authenticity: Authenticity;
 }
 
 function pick(obj: Record<string, any> | null | undefined, keys: string[]) {
@@ -125,7 +127,9 @@ export async function POST(request: NextRequest) {
     ]),
     xmp: pick(full, ['Rating', 'Label', 'CreatorTool', 'DocumentID', 'HistorySoftwareAgent']),
     raw: full,
+    authenticity: { verdict: 'inconclusive', signals: [] },
   };
+  report.authenticity = assessPhoto(report);
 
   return NextResponse.json(report);
 }

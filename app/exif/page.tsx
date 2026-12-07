@@ -1,6 +1,8 @@
 "use client";
 import { useState, useRef } from "react";
 import ModuleShell from "../components/ModuleShell";
+import AuthenticityCard from "../components/AuthenticityCard";
+import type { Authenticity } from "../lib/authenticity";
 
 type ExifReport = {
   fileInfo: {
@@ -24,6 +26,7 @@ type ExifReport = {
   iptc: Record<string, any>;
   xmp: Record<string, any>;
   raw: Record<string, any>;
+  authenticity?: Authenticity;
 };
 
 function Section({ title, data }: { title: string; data: Record<string, any> }) {
@@ -166,6 +169,7 @@ export default function ExifAnalyzer() {
 
         {report && hasAnyMetadata && (
           <div className="mt-6 space-y-3">
+            {report.authenticity && <AuthenticityCard data={report.authenticity} />}
             <Section
               title="Файл"
               data={{

@@ -1,11 +1,14 @@
 "use client";
 import { useState, useRef } from "react";
 import ModuleShell from "../components/ModuleShell";
+import AuthenticityCard from "../components/AuthenticityCard";
+import type { Authenticity } from "../lib/authenticity";
 
 type DocMetadata = {
   fileInfo: { name: string; sizeBytes: number; type: string };
   core: Record<string, any>;
   app: Record<string, any>;
+  authenticity?: Authenticity;
 };
 
 function Section({ title, data }: { title: string; data: Record<string, any> }) {
@@ -136,6 +139,7 @@ export default function DocMetadataCheck() {
 
         {result && hasMetadata && (
           <div className="mt-6 space-y-3">
+            {result.authenticity && <AuthenticityCard data={result.authenticity} />}
             <Section
               title="Файл"
               data={{
